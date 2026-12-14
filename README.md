@@ -1,78 +1,102 @@
 # opsh — Mini-shell en Python
 
-`opsh` est un interpréteur de commandes (shell) écrit en Python, qui s'appuie **directement sur les appels système POSIX** (`fork`, `execvpe`, `waitpid`, `pipe`, `dup2`, `setpgid`, `tcsetpgrp`, `kill`, `signal`). Projet réalisé dans le cadre du cours de Systèmes d'exploitation.
+## 1. Présentation
 
-## Fonctionnalités
+`opsh` est un mini-interpréteur de commandes écrit en Python. Il reproduit une partie du fonctionnement d'un terminal : il lit une commande, l'analyse, puis exécute une commande interne ou lance un programme externe.
 
-| Catégorie | Support |
-|---|---|
-| Commandes externes | recherche dans `$PATH`, codes de retour (127 introuvable, 126 non exécutable) |
-| Tubes | `cmd1 \| cmd2 \| cmd3` (n commandes) |
-| Redirections | `<`, `>`, `>>`, `2>`, `2>>`, `2>&1` |
-| Listes | `;`, `&&`, `\|\|` (avec court-circuit) |
-| Arrière-plan | `cmd &`, `jobs`, `fg [%n]`, `bg [%n]` |
-| Job control | Ctrl-C (interrompt le job), Ctrl-Z (suspend), le shell survit |
-| Expansions | `$VAR`, `${VAR}`, `$?`, `$$`, `~`, globbing `* ? [..]` |
-| Quoting | `'...'`, `"..."`, `\x`, commentaires `#`, continuation si guillemet non fermé |
-| Builtins | `cd` (`cd -`), `pwd`, `echo [-n]`, `exit [n]`, `export`, `unset`, `jobs`, `fg`, `bg`, `history`, `type`, `source`/`.`, `help` |
-| Confort | historique (flèches), complétion Tab, prompt coloré avec dernier code d'erreur |
+Le projet est pédagogique : son objectif est de comprendre les notions de système d'exploitation et d'interpréteur de commandes, pas de remplacer Bash ou PowerShell.
 
-## Prérequis
+## 2. Fonctionnalités
 
-- Linux ou macOS (nécessite `fork`, donc **pas Windows natif** ; sous Windows utiliser WSL)
-- Python ≥ 3.8, aucune dépendance externe
+### Commandes internes
+- `cd [dossier]` : changer le répertoire courant ;
+- `pwd` : afficher le répertoire courant ;
+- `help` : afficher l'aide ;
+- `history` : afficher les commandes de la session ;
+- `clear` : nettoyer l'écran ;
+- `exit` : quitter le mini-shell.
 
-## Exécution
+### Commandes externes
+Les programmes présents dans le `PATH` peuvent être lancés, par exemple `ls`, `echo`, `python` ou `whoami` (selon le système).
+
+### Redirections
+- `commande < fichier` : lire l'entrée depuis un fichier ;
+- `commande > fichier` : écrire dans un fichier en l'écrasant ;
+- `commande >> fichier` : ajouter à la fin d'un fichier.
+
+Les guillemets sont pris en charge pour regrouper les arguments contenant des espaces.
+
+## 3. Prérequis
+
+- Python 3.10 ou une version plus récente ;
+- un terminal (Linux, macOS ou Windows) ;
+- les commandes externes utilisées doivent être installées et accessibles dans le `PATH`.
+
+Aucune bibliothèque externe n'est nécessaire.
+
+## 4. Installation et exécution
+
+### Sous Windows (lancement en double-cliquant)
+Dans le dossier `code/`, double-cliquer sur `opsh.bat`. Python 3 doit être installé et la commande `python` doit être accessible dans le PATH.
+
+### Depuis un terminal
+
+Ouvrir un terminal dans le dossier du projet, puis :
 
 ```bash
 cd code
-python3 -m opsh                  # mode interactif
-python3 -m opsh -c "ls | wc -l"  # une commande
-python3 -m opsh demo.sh          # un script
+python opsh.py
 ```
 
-Exemple de session :
+Sur certains systèmes, la commande peut être `python3 opsh.py`.
 
-```
-opsh:~$ ls | grep py | wc -l
-opsh:~$ sleep 100        # puis Ctrl-Z  ->  [1]+ Stopped  sleep 100
-opsh:~$ bg ; jobs ; fg
-opsh:~$ cat < in.txt | sort > out.txt 2> err.txt
-opsh:~$ false || echo "fallback" ; echo $?
-```
-
-## Tests
+Pour lancer les tests :
 
 ```bash
-cd code
-python3 -m unittest discover -v tests     # 23 tests (~14 s)
+python -m unittest -v
 ```
 
-Les tests couvrent le lexer, le parser, l'exécution réelle (tubes, redirections, variables, globbing, `&&`/`||`) et le **job control dans un pseudo-terminal** (Ctrl-Z, `bg`, `fg`, Ctrl-C).
+## 5. Exemples d'utilisation
 
-## Structure
-
-```
-code/
-├── opsh/
-│   ├── __main__.py   # point d'entrée + REPL (readline, prompt, Tab)
-│   ├── lexer.py      # texte -> jetons (gère les quotes)
-│   ├── parser.py     # jetons -> AST (pipelines, redirections, &&, ||, ;, &)
-│   ├── expand.py     # ~, $VAR, $?, globbing
-│   ├── shell.py      # état, fork/exec/pipe/dup2, attente, job control, signaux
-│   ├── builtins.py   # commandes internes
-│   └── jobs.py       # table des jobs
-├── tests/test_opsh.py
-└── demo.sh           # script de démonstration non interactif
+```text
+opsh:/home/etudiant$ help
+opsh:/home/etudiant$ pwd
+opsh:/home/etudiant$ cd Documents
+opsh:/home/etudiant/Documents$ echo "Bonjour le monde"
+opsh:/home/etudiant/Documents$ echo "rapport terminé" > resultat.txt
+opsh:/home/etudiant/Documents$ echo "deuxième ligne" >> resultat.txt
+opsh:/home/etudiant/Documents$ cat < resultat.txt
+opsh:/home/etudiant/Documents$ history
+opsh:/home/etudiant/Documents$ exit
 ```
 
-## Limites connues (volontaires)
+Les exemples sont indicatifs : `ls`, `cat` et `whoami` sont notamment des commandes courantes sur Linux/macOS, mais leur disponibilité dépend du système.
 
-Pas de `if/for/while`, de fonctions, de substitution `$(...)`, de here-documents, d'alias, ni de *word splitting* sur les variables non quotées. Ce sont des pistes d'extension naturelles.
+## 6. Organisation
 
-## Livrables
+```text
+opsh/
+├── code/
+│   ├── opsh.py
+│   └── test_opsh.py
+├── report.pdf
+└── README.md
+```
 
-- `code/` — code source commenté
-- `report.pdf` — rapport (approche, difficultés, résultats, liens avec le cours)
-- `demo.mp4` — vidéo de démonstration (voir `DEMO_SCRIPT.md` pour le déroulé)
-- `PRESENTATION_15MIN.md` — plan de la présentation orale
+## 7. Limites connues
+
+Cette version ne gère pas les pipelines (`|`), les jokers (`*`), les variables d'environnement développées comme dans Bash, les scripts shell, ni les redirections combinées complexes. Les redirections ne sont pas disponibles pour les commandes internes. Le comportement des commandes externes dépend du système d'exploitation.
+
+## 8. Plan de présentation — 15 minutes maximum
+
+| Temps | Partie | Contenu |
+|---|---|---|
+| 0:00–1:30 | Introduction | Problématique, objectif et définition d'un shell |
+| 1:30–3:00 | Architecture | Boucle de lecture, analyse, dispatch interne/externe |
+| 3:00–6:00 | Code | `shlex`, commandes internes, `subprocess.run` |
+| 6:00–10:30 | Démonstration | `pwd`, `cd`, `help`, `echo`, redirections, `history` |
+| 10:30–12:00 | Tests et difficultés | Tests unitaires, erreurs de syntaxe, fichiers absents |
+| 12:00–14:00 | Liens avec le cours | processus, répertoire courant, E/S, interprétation de commandes |
+| 14:00–15:00 | Conclusion | Bilan, limites et améliorations possibles |
+
+**Conseil :** préparer à l'avance un dossier de démonstration contenant un fichier texte, et tester les commandes avant la présentation.
